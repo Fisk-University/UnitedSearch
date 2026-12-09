@@ -140,15 +140,13 @@ See GitHub releases page for detailed changelogs: https://github.com/Fisk-Univer
 
 ## License
 
-This module is published under the [Server Side Public License (SSPL-1.0)](https://www.mongodb.com/legal/licensing/server-side-public-license).
+This module is published under the [GNU General Public License, version 3 (GPLv3)](https://www.gnu.org/licenses/gpl-3.0.html). See [LICENSE](LICENSE) for the full text.
 
 ---
 
-## Authors
+Built with ❤️ by [LaTaevia Berry](https://github.com/LATAEVIA) & Sai Kiran Boppana for Fisk University and HBCUs nationwide
 
-Developed by [LaTaevia Berry](https://github.com/LATAEVIA) and Sai Kiran Boppana for Fisk University and HBCUs nationwide.
-
-
+---
 
 ## Project Context
 
