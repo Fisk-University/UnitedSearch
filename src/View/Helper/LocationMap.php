@@ -6,6 +6,9 @@ use Doctrine\DBAL\Connection;
 
 class LocationMap extends AbstractHelper
 {
+    /** Rebuilds slower than this are logged. */
+    private const SLOW_REBUILD_MS = 2000;
+
     public function __construct(private Connection $conn) {}
 
     /**
@@ -30,8 +33,6 @@ class LocationMap extends AbstractHelper
 
         // Serve fresh cache if available.
         if (is_file($cache) && (time() - filemtime($cache) < $ttlSeconds)) {
-            $age = time() - filemtime($cache);
-            $this->log('CACHE_HIT', $termOne, $termTwo, "age={$age}s ttl={$ttlSeconds}s");
             return $this->normalize(json_decode((string)@file_get_contents($cache), true), $ttlSeconds);
         }
 
@@ -43,11 +44,19 @@ class LocationMap extends AbstractHelper
                 $data = $this->build($siteId, $termOne, $termTwo, $ttlSeconds);
                 $elapsed = round((microtime(true) - $start) * 1000, 1);
                 $pairs = count($data['valuesOne'] ?? []);
-                $this->log('CACHE_REBUILD', $termOne, $termTwo, "built in {$elapsed}ms, {$pairs} values");
+                if ($elapsed > self::SLOW_REBUILD_MS) {
+                    $this->log('CACHE_REBUILD_SLOW', $termOne, $termTwo, "built in {$elapsed}ms, {$pairs} values");
+                }
                 $tmp  = $cache . '.tmp' . getmypid();
-                file_put_contents($tmp, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-                @chmod($tmp, 0664);
-                @rename($tmp, $cache);
+                $saved = @file_put_contents($tmp, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) !== false;
+                if ($saved) {
+                    @chmod($tmp, 0664);
+                    $saved = @rename($tmp, $cache);
+                }
+                if (!$saved) {
+                    @unlink($tmp);
+                    $this->log('CACHE_WRITE_FAILED', $termOne, $termTwo, "could not save {$cache}");
+                }
                 return $data;
             } finally {
                 @flock($fh, LOCK_UN); @fclose($fh); @unlink($lock);
@@ -162,8 +171,9 @@ class LocationMap extends AbstractHelper
     }
 
     /**
-     * Log cache performance events.
-     * Writes to PHP error_log (typically /var/log/php8.1-fpm.log).
+     * Log cache problems only (stale, missing, slow rebuild, failed save).
+     * Normal cache use is not logged. PHP's error_log() ends up in Apache's
+     * error log on these servers, so keep this to real warnings.
      */
     private function log(string $event, string $termOne, string $termTwo, string $detail): void
     {
